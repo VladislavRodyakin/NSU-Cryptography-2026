@@ -383,22 +383,138 @@ def demonstrate_group_law(p: int, a: int, b: int) -> None:
 
 
 
+
+
+# ------------------------------------------------
+# part 5
+# ------------------------------------------------
+
+def find_affine_points(p: int, a: int, b: int) -> List[Tuple[int, int]]:
+    """Находит все аффинные точки кривой y^2 = x^3 + ax + b над F_p."""
+    points = []
+    for x in range(p):
+        rhs = (x**3 + a * x + b) % p
+        for y in range(p):
+            if (y * y) % p == rhs:
+                points.append((x, y))
+    return points
+
+
+def order_point(Q: Point, group_size: int, a: int, p: int) -> int:
+    """Вычисляет порядок точки Q (наименьшее k >= 1, при котором k*Q = O)."""
+    if Q is None:
+        return 1
+    cur: Point = None
+    for k in range(1, group_size + 1):
+        cur = point_add(cur, Q, a, p)
+        if cur is None:
+            return k
+    return -1
+
+
+def order_points_cyclically_t5(affine_pts: List[Tuple[int, int]], group_size: int, a: int, p: int) -> List[Tuple[int, int]]:
+    """Упорядочивает точки по циклу генератора (как в таблице на слайде)."""
+    for pt in affine_pts:
+        if order_point(pt, group_size, a, p) == group_size:
+            ordered = []
+            cur: Point = None
+            for _ in range(group_size):
+                cur = point_add(cur, pt, a, p)
+                if cur is not None:
+                    ordered.append(cur)
+            # Убедимся, что все точки учтены
+            if len(ordered) == len(affine_pts):
+                return ordered
+    return sorted(affine_pts)
+
+
+def demonstrate_generators(p: int, a: int, b: int) -> None:
+    if not is_prime(p):
+        print("Ошибка: P должно быть простым числом.")
+        return
+    if (4 * a**3 + 27 * b**2) % p == 0:
+        print("Ошибка: кривая вырождена.")
+        return
+
+    affine_pts = find_affine_points(p, a, b)
+    group_size = len(affine_pts) + 1  # +1 за бесконечно удалённую точку O
+    ordered_affine = order_points_cyclically_t5(affine_pts, group_size, a, p)
+
+    # Обозначение нулевого элемента (как на слайде: (0,0))
+    if (0, 0) not in affine_pts:
+        zero_label = "(0,0)"
+    else:
+        zero_label = "O"
+
+    group_points: List[Point] = [None] + ordered_affine
+
+    def fmt(pt: Point) -> str:
+        if pt is None:
+            return zero_label
+        return f"({pt[0]},{pt[1]})"
+
+    col_width = max(len(fmt(pt)) for pt in group_points) + 1
+    label_width = max(5, col_width)
+
+    PURPLE = "\033[95m"
+    RESET = "\033[0m"
+
+    print("ПОНЯТИЕ ГЕНЕРАТОРА В ГРУППЕ ТОЧЕК")
+    print("НА ЭЛЛИПТИЧЕСКОЙ КРИВОЙ\n")
+
+    # Заголовок таблицы
+    header = f"{'P':<{label_width - 2}} |" + "".join(
+        f"[{k}]P".ljust(col_width) for k in range(1, group_size + 1)
+    )
+    print(header)
+    print("-" * len(header))
+
+    generators = []
+
+    # Строки таблицы
+    for pt in group_points:
+        row_label = f"{fmt(pt):<{label_width - 2}} |"
+        cells = []
+        for k in range(1, group_size + 1):
+            res = scalar_mult(k, pt, a, p)
+            cells.append(fmt(res).ljust(col_width))
+
+        pt_order = order_point(pt, group_size, a, p)
+        # Генератор: порядок равен размеру группы (на слайде: group_size == p - 1)
+        is_generator = (pt_order == group_size) and (group_size == p - 1)
+        if is_generator:
+            generators.append(pt)
+            print(f"{PURPLE}{row_label}{''.join(cells)}{RESET}")
+        else:
+            print(f"{row_label}{''.join(cells)}")
+
+    print()
+    if generators:
+        gen_str = ", ".join(fmt(g) for g in generators)
+        print(f"Точки {gen_str} являются генераторами группы,")
+        print("поскольку все значения их m-кратной композиции различны и,")
+        print(" следовательно,генерируют все элементы группы.")
+    else:
+        print("В данной группе нет генераторов с порядком P-1")
+        print("(группа не циклическая или её размер не равен P-1).")
+
+
 if __name__ == "__main__":
     try:
         P = int(input("Введите простое число P: "))
         if not is_prime(P):
             print("Ошибка: введенное число не является простым!")
         else:
-            print('Task 1')
+            print('Задание 1')
             print_group_table(P)
             print()
-            print('Task 2')
+            print('Задание 2')
             print_element_orders(P)
     except ValueError:
         print("Ошибка: необходимо ввести целое число.")
 
     print()
-    print('Task 3')
+    print('Задание 3')
 
     print("--- Тест 1: Кривая y^2 = x^3 + x + 1 (mod 23), P = (3, 10) ---")
     run_demo(p=23, a=1, b=1, P=(3, 10), max_m=7)
@@ -407,7 +523,7 @@ if __name__ == "__main__":
     run_demo(p=17, a=2, b=2, P=(5, 1), max_m=6)
 
     print()
-    print('Task 4')
+    print('Задание 4')
 
     print("Введите параметры эллиптической кривой Y^2 = X^3 + A*X + B (mod P):")
     try:
@@ -418,3 +534,16 @@ if __name__ == "__main__":
         demonstrate_group_law(P, A, B)
     except ValueError:
         print("Ошибка ввода: необходимо вводить целые числа.")
+
+    print()
+    print('Задание 5')
+
+    print("Введите параметры кривой Y^2 = X^3 + A*X + B (mod P):")
+    try:
+        P = int(input("Простое число P (например, 7): "))
+        A = int(input("Коэффициент A (например, 1): "))
+        B = int(input("Коэффициент B (например, 3): "))
+        print()
+        demonstrate_generators(P, A, B)
+    except ValueError:
+        print("Ошибка: введите целые числа.")
