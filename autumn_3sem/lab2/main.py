@@ -1,3 +1,6 @@
+from colorama import just_fix_windows_console
+just_fix_windows_console()
+
 from typing import Optional, Tuple, List
 
 def is_prime(n: int) -> bool:

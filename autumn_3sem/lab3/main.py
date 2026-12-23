@@ -12,14 +12,14 @@ def ecbc_mac(key1: bytes, key2: bytes, message: bytes) -> bytes:
     key1 — ключ для режима CBC (16 байт)
     key2 — ключ для шифрования последнего блока (16 байт)
     """
-    # 1. Дополняем сообщение до размера блока (16 байт)
+    # Дополняем сообщение до размера блока (16 байт)
     padded_message = pad(message, AES.block_size)
 
-    # 2. Шифруем в режиме CBC с нулевым IV и ключом key1
+    # Шифруем в режиме CBC с нулевым IV и ключом key1
     cipher_cbc = AES.new(key1, AES.MODE_CBC, iv=b'\x00' * 16)
     cbc_result = cipher_cbc.encrypt(padded_message)
 
-    # 3. Берем последний блок и шифруем его вторым ключом key2 (ECBC)
+    # Берем последний блок и шифруем его вторым ключом key2 (ECBC)
     last_block = cbc_result[-AES.block_size:]
     cipher_ecb = AES.new(key2, AES.MODE_ECB)
     tag = cipher_ecb.encrypt(last_block)
@@ -103,7 +103,7 @@ def decrypt_etm(master_key: bytes, package: bytes) -> tuple[bytes, bytes]:
 
     enc_key, mac_key = derive_keys(master_key)
 
-    # 1. Разбор заголовка
+    # Разбор заголовка
     header_len = 1 + IV_SIZE + 4
     header = package[:header_len]
     version, iv, aad_len = struct.unpack("!B16sI", header)
@@ -111,7 +111,7 @@ def decrypt_etm(master_key: bytes, package: bytes) -> tuple[bytes, bytes]:
     if version != VERSION:
         raise ValueError("Неподдерживаемая версия протокола")
 
-    # 2. Извлечение частей пакета
+    # Извлечение частей пакета
     aad_start = header_len
     aad_end = aad_start + aad_len
     ct_end = len(package) - MAC_SIZE
@@ -123,12 +123,12 @@ def decrypt_etm(master_key: bytes, package: bytes) -> tuple[bytes, bytes]:
     ciphertext = package[aad_end:ct_end]
     received_mac = package[ct_end:]
 
-    # 3. Проверка MAC ДО расшифровки (постоянное время)
+    # Проверка MAC ДО расшифровки (постоянное время)
     expected_mac = compute_mac(mac_key, header, aad, ciphertext)
     if not hmac.compare_digest(expected_mac, received_mac):
         raise ValueError("Ошибка аутентификации: MAC не совпадает (данные подделаны)")
 
-    # 4. Расшифровка
+    # Расшифровка
     cipher = AES.new(enc_key, AES.MODE_CBC, iv=iv)
     plaintext = unpad(cipher.decrypt(ciphertext), AES.block_size)
 
